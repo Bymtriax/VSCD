@@ -2,6 +2,7 @@
 .env.*
 /Weights/
 /result/
+/exp/
 .venv/
 __pycache__/
 *.py[cod]

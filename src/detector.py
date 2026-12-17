@@ -1,6 +1,7 @@
 from pathlib import Path
 import math
 
+import numpy as np
 from ultralytics import YOLO
 
 from src.paths import WEIGHTS_DIR
@@ -21,19 +22,19 @@ class BoxDetector:
         self.device = device
 
     def predict(self, image_paths, *, conf=0.25, iou=0.7, imgsz=640, batch=16):
-        """Return one CPU YOLO Result for each input image path."""
-        paths = [Path(path).resolve() for path in image_paths]
+        """Return one CPU YOLO Result for each input path or BGR array."""
+        paths = [p if isinstance(p, np.ndarray) else str(Path(p).resolve()) for p in image_paths]
         if not paths:
             return []
         for path in paths:
-            if not path.is_file():
+            if isinstance(path, str) and not Path(path).is_file():
                 raise FileNotFoundError(f"Image not found: {path}")
         if batch < 1:
             raise ValueError("batch must be positive")
         predictions = []
         for start in range(0, len(paths), batch):
             results = self.model.predict(
-                source=[str(path) for path in paths[start:start + batch]], conf=conf, iou=iou, imgsz=imgsz,
+                source=paths[start:start + batch], conf=conf, iou=iou, imgsz=imgsz,
                 batch=batch, device=self.device, augment=False, save=False, stream=True, verbose=False,
             )
             predictions.extend(result.cpu() for result in results)

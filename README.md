@@ -4,28 +4,39 @@ YOLO detects cardboard boxes. AdaptCLIP scores each RGB crop. Scores above the t
 
 ## Setup
 
-Use Python 3.11. The pinned PyTorch builds target CUDA 13.0.
+Use Python 3.11. The pinned PyTorch wheels target CUDA 13.0. For GPU inference use a compatible NVIDIA driver. The server selects CPU if CUDA is unavailable.
 
 ```powershell
+conda create -n vscb python=3.11 -y
+conda activate vscb
 python -m pip install -r requirements.txt
+python -m pip check
 ```
 
-Use the sibling folder `../VSCD_local/` if present, otherwise use the project root. Place these files under that directory.
+Supply all three checkpoints separately before starting the server. If the sibling directory `../VSCD_local/` exists, the application reads both weights and the optional `.env` there. Otherwise it uses the repository root. Keep the same layout in either case.
 
-- `Weights/box_detection/best.pt` for YOLO
-- `Weights/adaptclip/epoch_15.pth` for AdaptCLIP
-- Optional `.env` with `CLIP_BACKBONE_PATH=D:/models/ViT-L-14-336px.pt`. Relative paths resolve from this directory. The default is `~/.cache/clip/ViT-L-14-336px.pt`.
+| Required model | File |
+| --- | --- |
+| Single-class YOLO box detector | `Weights/box_detection/best.pt` |
+| AdaptCLIP adapters | `Weights/adaptclip/epoch_15.pth` |
+| CLIP ViT-L/14 at 336px | `~/.cache/clip/ViT-L-14-336px.pt` in the current user's home directory |
 
-## Predict
+To use a different backbone location, set `CLIP_BACKBONE_PATH=D:/models/ViT-L-14-336px.pt` in `.env` without quotes. Relative paths resolve from the directory containing `.env`. The API needs no training dataset or experiment files.
+
+## Local API
+
+Run `python app.py` in the vscb environment. The server loads and warms up both models once. Use one worker per GPU. Wait for startup to complete, then open http://127.0.0.1:8000/docs or use a second PowerShell window.
 
 ```powershell
-python predict.py "D:\images\box.jpg"
-python predict.py "D:\images\box.jpg" --threshold 0.75 --device cuda:0
+curl.exe http://127.0.0.1:8000/health
+curl.exe -F "image=@D:\images\box.jpg" http://127.0.0.1:8000/predict -o result.json
 ```
 
-Pass one or more images. Close each window or press Esc to continue. Run `python predict.py --help` for all options.
+POST /predict accepts one multipart image up to 16 MiB. Optional form fields include `conf` (default 0.25), `threshold` (default 0.7459690272808075), `return_heatmap` and `return_visualization` (both default true). Disable both to get numbers only. Inference is serialized. Stop the process with Ctrl+C to release GPU memory.
 
-`predict.py` calls `src/pipeline.py`, which uses `src/detector.py` to detect and crop boxes and `src/assessor.py` to score them. Model paths are defined in `src/paths.py`. The Python interface supports `predict(..., return_heatmaps=True)`.
+The response includes image dimensions, counts, detections, stage timings in milliseconds and Base64 images. Each detection includes pixel bounds [left, top, right, bottom) with exclusive right and bottom, YOLO confidence and AdaptCLIP anomaly score. The label is Damaged (0) above the threshold and Normal (1) otherwise. The detection JPEG shows YOLO confidence. The heatmap PNG uses the maximum anomaly value where boxes overlap and a fixed 0-1 color scale. The overlay JPEG requires both image options.
+
+Check that `/health` returns `status` set to `ready` and the expected device. Submit a photo containing a box to `/predict` to verify the full pipeline.
 
 ## Sources
 
