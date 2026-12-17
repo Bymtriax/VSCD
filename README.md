@@ -13,15 +13,19 @@ python -m pip install -r requirements.txt
 python -m pip check
 ```
 
-Supply all three checkpoints separately before starting the server. If the sibling directory `../VSCD_local/` exists, the application reads both weights and the optional `.env` there. Otherwise it uses the repository root. Keep the same layout in either case.
+The repository includes the YOLO detector and AdaptCLIP adapters. Run the following command once before starting the API to download the CLIP backbone from [OpenAI CLIP](https://github.com/openai/CLIP/blob/main/clip/clip.py).
 
-| Required model | File |
-| --- | --- |
-| Single-class YOLO box detector | `Weights/box_detection/best.pt` |
-| AdaptCLIP adapters | `Weights/adaptclip/epoch_15.pth` |
-| CLIP ViT-L/14 at 336px | `~/.cache/clip/ViT-L-14-336px.pt` in the current user's home directory |
+```powershell
+python script/download_clip.py
+```
 
-To use a different backbone location, set `CLIP_BACKBONE_PATH=D:/models/ViT-L-14-336px.pt` in `.env` without quotes. Relative paths resolve from the directory containing `.env`. The API needs no training dataset or experiment files.
+The script uses the Python 3.11 standard library. It checks SHA-256 before installing the download and skips an existing valid file. Allow about 934 MB for the download.
+
+| Model | Project-relative path | Source |
+| --- | --- | --- |
+| YOLO box detector | `weights/box_detection/best.pt` | Included |
+| AdaptCLIP adapters | `weights/adaptclip/epoch_15.pth` | Included |
+| CLIP ViT-L/14 at 336px | `weights/clip/ViT-L-14-336px.pt` | Download script |
 
 ## Local API
 

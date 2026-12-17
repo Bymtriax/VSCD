@@ -1,6 +1,8 @@
 .env
 .env.*
-/Weights/
+/weights/**/*
+!/weights/**/
+!/weights/**/.gitkeep
 /result/
 /exp/
 .venv/
@@ -10,3 +12,5 @@ __pycache__/
 *.pth
 *.ckpt
 *.safetensors
+!/weights/box_detection/best.pt
+!/weights/adaptclip/epoch_15.pth
