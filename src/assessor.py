@@ -5,30 +5,37 @@ from PIL import Image
 from scipy.ndimage import gaussian_filter
 from torchvision import transforms
 
+from src.paths import LOCAL_ROOT, WEIGHTS_DIR
 from .adaptcliplib import TextualAdapter, VisualAdapter, fusion_fun, load
 from .adaptcliplib.constants import OPENAI_DATASET_MEAN, OPENAI_DATASET_STD
 from .adaptcliplib.transform import image_transform
-from .second_yolo.predict import YoloCropClassifier
-from .single_yolo.predict import SingleYoloDetector
 
 
-__all__ = ["DamageAssessor", "SingleYoloDetector", "YoloCropClassifier"]
-
-
-ROOT = Path(__file__).resolve().parents[2]
-DEFAULT_WEIGHTS = ROOT / "Weights" / "adaptclip" / "epoch_15.pth"
+DEFAULT_WEIGHTS = WEIGHTS_DIR / "adaptclip" / "epoch_15.pth"
 DEFAULT_BACKBONE = Path.home() / ".cache" / "clip" / "ViT-L-14-336px.pt"
 
 
+def _clip_backbone_path():
+    env_file = LOCAL_ROOT / ".env"
+    if env_file.is_file():
+        for line in env_file.read_text(encoding="utf-8-sig").splitlines():
+            key, _, value = line.partition("=")
+            if key.strip() == "CLIP_BACKBONE_PATH" and value.strip():
+                return LOCAL_ROOT / Path(value.strip()).expanduser()
+    return DEFAULT_BACKBONE
+
+
 class DamageAssessor:
-    def __init__(self, weights=DEFAULT_WEIGHTS, *, backbone=DEFAULT_BACKBONE, device=None):
-        weights = Path(weights).resolve()
-        backbone = Path(backbone).expanduser().resolve()
+    def __init__(self, weights=DEFAULT_WEIGHTS, *, backbone=None, device=None):
+        weights = Path(weights).expanduser().resolve()
+        backbone = (_clip_backbone_path() if backbone is None else Path(backbone)).expanduser().resolve()
         if not weights.is_file():
             raise FileNotFoundError(f"AdaptCLIP weights not found: {weights}")
         if not backbone.is_file():
             raise FileNotFoundError(f"CLIP backbone not found: {backbone}")
-        self.device = torch.device(device if device is not None else ("cuda" if torch.cuda.is_available() else "cpu"))
+        device = torch.device(device if device is not None else ("cuda" if torch.cuda.is_available() else "cpu"))
+
+        self.device = device
         torch.manual_seed(10)
         self.model, _ = load(str(backbone), device=self.device)
         self.model.visual.DAPM_replace(DPAM_layer=20)

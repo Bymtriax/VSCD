@@ -3,21 +3,21 @@ import math
 
 from ultralytics import YOLO
 
+from src.paths import WEIGHTS_DIR
 
-ROOT = Path(__file__).resolve().parents[2]
-DEFAULT_WEIGHTS = ROOT / "Weights" / "box_detection" / "best.pt"
+DEFAULT_WEIGHTS = WEIGHTS_DIR / "box_detection" / "best.pt"
 BOX_NAMES = {0: "box"}
 DAMAGE_NAMES = {0: "Damaged", 1: "Normal"}
 
 
 class BoxDetector:
-    def __init__(self, weights=DEFAULT_WEIGHTS, *, device=None, expected_names=BOX_NAMES):
+    def __init__(self, weights=DEFAULT_WEIGHTS, *, device=None):
         weights = Path(weights).resolve()
         if not weights.is_file():
             raise FileNotFoundError(f"YOLO weights not found: {weights}")
         self.model = YOLO(str(weights), task="detect")
-        if self.model.names != expected_names:
-            raise ValueError(f"Expected YOLO classes {expected_names}, got {self.model.names}")
+        if self.model.names != BOX_NAMES:
+            raise ValueError(f"Expected YOLO classes {BOX_NAMES}, got {self.model.names}")
         self.device = device
 
     def predict(self, image_paths, *, conf=0.25, iou=0.7, imgsz=640, batch=16):

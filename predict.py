@@ -1,22 +1,15 @@
 import argparse
 from pathlib import Path
-import sys
 
 import cv2
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-
-from src.damage_assessor.clip.predict import CLIP_MODELS
-from src.pipeline import BoxDamagePipeline
+from src.pipeline import DEFAULT_THRESHOLD, BoxDamagePipeline
 
 
 def main():
     parser = argparse.ArgumentParser(description="Detect boxes and classify damage")
     parser.add_argument("images", nargs="+", help="Paths to one or more images")
-    parser.add_argument("--route", choices=("single_yolo", "two_yolo", "clip"), default="clip",
-                        help="Inference route (default: clip)")
-    parser.add_argument("--clip-model", choices=CLIP_MODELS, default="adaptclip", help="CLIP scoring model (default: adaptclip)")
-    parser.add_argument("--threshold", type=float, help="Anomaly threshold, required for the CLIP route")
+    parser.add_argument("--threshold", type=float, default=DEFAULT_THRESHOLD, help="AdaptCLIP anomaly threshold")
     parser.add_argument("--device", default=None, help="Inference device, e.g. cpu or cuda:0")
     parser.add_argument("--conf", type=float, default=0.25, help="YOLO confidence threshold (default: 0.25)")
     parser.add_argument("--iou", type=float, default=0.7, help="YOLO NMS IoU threshold (default: 0.7)")
@@ -24,13 +17,7 @@ def main():
     parser.add_argument("--batch", type=int, default=16, help="YOLO batch size (default: 16)")
     args = parser.parse_args()
 
-    if args.route == "clip" and args.threshold is None:
-        parser.error("--threshold is required for --route clip")
-
-    pipeline = BoxDamagePipeline(
-        threshold=args.threshold, device=args.device,
-        route="adaptclip" if args.route == "clip" else args.route, clip_model=args.clip_model,
-    )
+    pipeline = BoxDamagePipeline(threshold=args.threshold, device=args.device)
     results = pipeline.predict(args.images, conf=args.conf, iou=args.iou, imgsz=args.imgsz, batch=args.batch)
     try:
         for result in results:
